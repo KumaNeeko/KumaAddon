@@ -1,10 +1,11 @@
-## Interface: 90207
+## Interface: 110205
 ## Title: |cff00FF96Kuma|cffffe00a's Addon
 ## Version: 1.1
 ## Author: KumaNeko
-## Notes: Kuma's awesome addon, that's going to do cool stuff. It of course already does but you know...
+## Notes: |cff00FF96KumaNeko|cffffe00a's awesome addon, that's going to do cool stuff. It of course already does but you know...
 ## SavedVariables: KumaSettings
 ## SavedVariablesPerCharacter: KumaDB
+## IconTexture: Interface\AddOns\KumaAddon\KumaNeko.tga
 
 KumaAddon.lua
 KumaPlayed.lua

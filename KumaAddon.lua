@@ -1,77 +1,105 @@
---Prints on Load
+-- Prints on Load
 print("|cff00FF96Kuma|cffffffff's Addon is Loaded")
 
---Hides MacroNames from toolbar
+-- Create the main addon frame
+local KumaAddon = CreateFrame("Frame")
+
+-- Hides MacroNames from toolbar
 function hideMacroName()
-   local r={"MultiBarBottomLeft", "MultiBarBottomRight", "Action", "MultiBarLeft", "MultiBarRight"}
-   for b=1,#r do 
-      for i=1,12 do
-         _G[r[b].."Button"..i.."Name"]:SetAlpha(KumaSettings["hideMacroNames"] and 0 or 1)
-      end 
-   end
+    local bars = {
+        "MainMenuBar",        -- Action Bar 1
+        "MultiBarBottomLeft", -- Action Bar 2
+        "MultiBarBottomRight",-- Action Bar 3
+        "MultiBarRight",      -- Action Bar 4
+        "MultiBarLeft",       -- Action Bar 5
+        "MultiBar5",          -- Action Bar 6
+        "MultiBar6",          -- Action Bar 7
+        "MultiBar7"           -- Action Bar 8
+    }
+    for _, barName in ipairs(bars) do
+        for i = 1, 12 do
+            local buttonName = _G[barName .. "Button" .. i .. "Name"]
+            if buttonName then
+                buttonName:SetAlpha(KumaSettings["hideMacroNames"] and 0 or 1)
+            end
+        end
+    end
 end
 
-local f = CreateFrame("Frame")
-
-f.defaults = {
-	scriptErrors = false,
-	hideMacroNames = true,
+KumaAddon.defaults = {
+    scriptErrors = false,
+    hideMacroNames = true,
 }
 
 function KumaUpdateCVar(CVar)
-   if KumaSettings[CVar] then
-      SetCVar(CVar, 1)
-   else
-      SetCVar(CVar, 0)
-   end
-end
-   
-function f:OnEvent(event, addOnName)
-	if addOnName == "KumaAddon" then
-		KumaSettings = KumaSettings or CopyTable(self.defaults)
-		self.db = KumaSettings
-		self:InitializeOptions()
-      KumaUpdateCVar("scriptErrors")
-      hideMacroName()
-	end
+    SetCVar(CVar, KumaSettings[CVar] and 1 or 0)
 end
 
-f:RegisterEvent("ADDON_LOADED")
-f:SetScript("OnEvent", f.OnEvent)
+-- Event Handler
+KumaAddon:SetScript("OnEvent", function(self, event, ...)
+    if event == "ADDON_LOADED" then
+        local addonName = ...
+        if addonName == "KumaAddon" then
+            -- Merge default settings with saved settings
+            KumaSettings = KumaSettings or CopyTable(self.defaults)
 
-function f:InitializeOptions()
-	self.panel = CreateFrame("Frame")
-	self.panel.name = "KumaAddon"
+            -- Initialize addon settings in the Blizzard settings panel
+            self:InitializeOptions()
 
-	local cb = CreateFrame("CheckButton", nil, self.panel, "InterfaceOptionsCheckButtonTemplate")
-	cb:SetPoint("TOPLEFT", 20, -20)
-	cb.Text:SetText("Display LUA Errors")
-	cb.SetValue = function(_, value)
-		self.db.scriptErrors = (value == "1") -- value can be either "0" or "1"
-      KumaUpdateCVar("scriptErrors")
-	end
-	cb:SetChecked(self.db.scriptErrors) -- set the initial checked state
+            -- Apply settings
+            KumaUpdateCVar("scriptErrors")
+            hideMacroName()
+        end
+    end
+end)
 
-	local cb = CreateFrame("CheckButton", nil, self.panel, "InterfaceOptionsCheckButtonTemplate")
-	cb:SetPoint("TOPLEFT", 20, -40)
-	cb.Text:SetText("Hide Macro Names")
-	cb.SetValue = function(_, value)
-		self.db.hideMacroNames = (value == "1") -- value can be either "0" or "1"
-      hideMacroName()
-	end
-	cb:SetChecked(self.db.hideMacroNames) -- set the initial checked state
+-- Register Events
+KumaAddon:RegisterEvent("ADDON_LOADED")
 
-	local btn = CreateFrame("Button", nil, self.panel, "UIPanelButtonTemplate")
-	btn:SetPoint("TOPLEFT", cb, 0, -60)
-	btn:SetText("Reload")
-	btn:SetWidth(100)
-	btn:SetScript("OnClick", function()
-      ReloadUI()
-	end)
+function KumaAddon:InitializeOptions()
 
-	InterfaceOptions_AddCategory(self.panel)
+    -- Register a settings category for the addon
+    local category = Settings.RegisterVerticalLayoutCategory("KumaAddon")
+
+    -- Register a setting for displaying Lua errors
+    do
+        local name = "Display LUA Errors"
+        local variable = "KumaAddon_LuaErrors"
+        local variableKey = "scriptErrors"
+        local variableTbl = KumaSettings
+        local defaultValue = KumaSettings["scriptErrors"]
+        local tooltip = "Enable or disable display of Lua errors."
+
+        -- Register the setting
+        local setting = Settings.RegisterAddOnSetting(category, variable, variableKey, variableTbl, type(defaultValue), name, defaultValue)
+        setting:SetValueChangedCallback(function(setting, value)
+            KumaUpdateCVar("scriptErrors")
+        end)
+
+        Settings.CreateCheckbox(category, setting, tooltip)
+    end
+
+    -- Register a setting for Hiding Macro Names
+    do
+        local name = "Hide Macro Names"
+        local variable = "KumaAddon_MacroNames"
+        local variableKey = "hideMacroNames"
+        local variableTbl = KumaSettings
+        local defaultValue = KumaSettings["hideMacroNames"]
+        local tooltip = "Enable or disable display macro names."
+
+        -- Register the setting
+        local setting = Settings.RegisterAddOnSetting(category, variable, variableKey, variableTbl, type(defaultValue), name, defaultValue)
+        setting:SetValueChangedCallback(function(setting, value)
+            hideMacroName()
+        end)
+
+        Settings.CreateCheckbox(category, setting, tooltip)
+    end
+
+    Settings.RegisterAddOnCategory(category)
 end
 
---new slash command for reloading UI with /rl
+-- New slash command for reloading UI with /rl
 SLASH_RELOADUI1 = "/rl"
 SlashCmdList["RELOADUI"] = ReloadUI
