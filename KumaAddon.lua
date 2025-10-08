@@ -29,10 +29,40 @@ end
 KumaAddon.defaults = {
     scriptErrors = false,
     hideMacroNames = true,
+    ResampleAlwaysSharpen = false,
 }
 
 function KumaUpdateCVar(CVar)
     SetCVar(CVar, KumaSettings[CVar] and 1 or 0)
+end
+
+-- Helper function for creating checkbox settings
+function KumaAddon:CreateCheckbox(category, label, key, tooltip, onChange)
+    local variable = "KumaAddon_" .. key
+    local variableTbl = KumaSettings
+    local defaultValue = KumaSettings[key]
+
+    local setting = Settings.RegisterAddOnSetting(category, variable, key, variableTbl, type(defaultValue), label, defaultValue)
+    setting:SetValueChangedCallback(function(setting, value)
+        if onChange then
+            onChange(setting, value)
+        end
+    end)
+
+    Settings.CreateCheckbox(category, setting, tooltip)
+end
+
+-- Helper function for merging default settings
+local function MergeDefaults(target, defaults)
+    if not target then
+        return CopyTable(defaults)
+    end
+    for key, value in pairs(defaults) do
+        if target[key] == nil then
+            target[key] = value
+        end
+    end
+    return target
 end
 
 -- Event Handler
@@ -41,7 +71,7 @@ KumaAddon:SetScript("OnEvent", function(self, event, ...)
         local addonName = ...
         if addonName == "KumaAddon" then
             -- Merge default settings with saved settings
-            KumaSettings = KumaSettings or CopyTable(self.defaults)
+            KumaSettings = MergeDefaults(KumaSettings, self.defaults)
 
             -- Initialize addon settings in the Blizzard settings panel
             self:InitializeOptions()
@@ -57,47 +87,36 @@ end)
 KumaAddon:RegisterEvent("ADDON_LOADED")
 
 function KumaAddon:InitializeOptions()
-
     -- Register a settings category for the addon
     local category = Settings.RegisterVerticalLayoutCategory("KumaAddon")
-
-    -- Register a setting for displaying Lua errors
-    do
-        local name = "Display LUA Errors"
-        local variable = "KumaAddon_LuaErrors"
-        local variableKey = "scriptErrors"
-        local variableTbl = KumaSettings
-        local defaultValue = KumaSettings["scriptErrors"]
-        local tooltip = "Enable or disable display of Lua errors."
-
-        -- Register the setting
-        local setting = Settings.RegisterAddOnSetting(category, variable, variableKey, variableTbl, type(defaultValue), name, defaultValue)
-        setting:SetValueChangedCallback(function(setting, value)
-            KumaUpdateCVar("scriptErrors")
-        end)
-
-        Settings.CreateCheckbox(category, setting, tooltip)
-    end
-
-    -- Register a setting for Hiding Macro Names
-    do
-        local name = "Hide Macro Names"
-        local variable = "KumaAddon_MacroNames"
-        local variableKey = "hideMacroNames"
-        local variableTbl = KumaSettings
-        local defaultValue = KumaSettings["hideMacroNames"]
-        local tooltip = "Enable or disable display macro names."
-
-        -- Register the setting
-        local setting = Settings.RegisterAddOnSetting(category, variable, variableKey, variableTbl, type(defaultValue), name, defaultValue)
-        setting:SetValueChangedCallback(function(setting, value)
-            hideMacroName()
-        end)
-
-        Settings.CreateCheckbox(category, setting, tooltip)
-    end
-
     Settings.RegisterAddOnCategory(category)
+
+    -- Display LUA Errors
+    self:CreateCheckbox(
+        category,
+        "Display LUA Errors",
+        "scriptErrors",
+        "Enable or disable display of Lua errors.",
+        function() KumaUpdateCVar("scriptErrors") end
+    )
+
+    -- Hide Macro Names
+    self:CreateCheckbox(
+        category,
+        "Hide Macro Names",
+        "hideMacroNames",
+        "Enable or disable display of macro names.",
+        function() hideMacroName() end
+    )
+
+    -- Always Sharpen (Resample) toggle
+    self:CreateCheckbox(
+        category,
+        "Always Sharpen (Resample)",
+        "ResampleAlwaysSharpen",
+        "Toggle the 'ResampleAlwaysSharpen' console variable.",
+        function() KumaUpdateCVar("ResampleAlwaysSharpen") end
+    )
 end
 
 -- New slash command for reloading UI with /rl
